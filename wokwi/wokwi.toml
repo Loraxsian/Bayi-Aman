@@ -1,0 +1,4 @@
+[wokwi]
+version = 1
+firmware = "../firmware/esp32_bayiaman/build/esp32.esp32.esp32/esp32_bayiaman.ino.bin"
+elf = "../firmware/esp32_bayiaman/build/esp32.esp32.esp32/esp32_bayiaman.ino.elf"

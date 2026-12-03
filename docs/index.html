@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BAYI-AMAN — Pemantau Keamanan &amp; Kenyamanan Bayi Lokal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- TOP NAVIGATION & HEALTH BAR -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M16 3L5 7.5v8c0 6.8 4.7 12.6 11 14 6.3-1.4 11-7.2 11-14v-8L16 3z" />
+            <circle cx="16" cy="14" r="3.5" />
+            <path d="M10.5 21.5c1.5-2 3.4-3 5.5-3s4 1 5.5 3" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>BAYI-AMAN</h1>
+            <span class="pill-badge">Edge Lokal • 0 Cloud</span>
+          </div>
+          <p class="brand-sub">Pemantau Ruang Bayi Pintar (CV 3-Zona, PTZ Otomatis &amp; Kontrol Suhu Batam)</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="health-strip">
+          <span class="health-chip ok" id="chipNetwork" title="Koneksi jaringan lokal rumah">
+            <i class="dot"></i><span id="netModeLabel">Wi-Fi Lokal Aktif</span>
+          </span>
+          <span class="health-chip ok" id="chipPower" title="Sumber daya adaptor & UPS baterai cadangan">
+            <i class="dot"></i><span id="pwrModeLabel">Listrik + UPS 100%</span>
+          </span>
+        </div>
+
+        <button class="btn btn-icon-text" id="btnThemeToggle" title="Ubah tema tampilan siang/malam">
+          <span id="themeIcon">&#9790;</span> <span id="themeLabel">Mode Gelap</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- NAVIGASI TAB DUAL-PERSONA (RAMAH ORANG TUA + LAB TEKNIS UTS) -->
+    <nav class="nav-tabs" aria-label="Menu utama dasbor">
+      <div class="nav-tabs-inner">
+        <button class="tab-btn active" data-tab="monitor">
+          <span class="tab-ico">&#128247;</span> Pantau &amp; Kontrol
+        </button>
+        <button class="tab-btn" data-tab="zones">
+          <span class="tab-ico">&#9998;</span> Atur 3 Zona
+        </button>
+        <button class="tab-btn" data-tab="lab">
+          <span class="tab-ico">&#9881;</span> Lab Uji &amp; MQTT
+          <span class="tab-badge hidden" id="labFaultBadge">FAULT</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- HERO STATUS BANNER (SELALU TERLIHAT DI HP & LAPTOP) -->
+  <section class="hero-status safe" id="heroBanner" aria-live="polite">
+    <div class="hero-inner">
+      <div class="hero-left">
+        <div class="hero-indicator" id="heroIcon">&#10003;</div>
+        <div>
+          <div class="hero-kicker">
+            <span class="zone-tag safe" id="zoneStatusBadge">ZONA AMAN</span>
+            <span class="hero-meta" id="heroSubMeta">Kamera di Preset Utama (90°, 60°) &bull; Privasi Lokal Aktif</span>
+          </div>
+          <h2 id="heroHeadline">Bayi aman di dalam area matras, suhu kamar sejuk nyaman (26.8 °C).</h2>
+        </div>
+      </div>
+
+      <div class="hero-controls">
+        <button class="btn btn-primary" id="btnAutoDemo">&#9654; Demo Gerak Otomatis</button>
+        <button class="btn btn-ghost" id="btnAudioToggle">&#128266; Buzzer: ON</button>
+        <button class="btn btn-danger hidden" id="btnAckAlarm">&#10003; Matikan Alarm</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- KONTEN UTAMA -->
+  <main class="page-wrap">
+    <!-- ==================== BAGIAN KANVAS KAMERA (TAMPIL DI TAB MONITOR & TAB ZONA) ==================== -->
+    <div class="workspace-layout" id="mainWorkspace">
+      <section class="stage-col" id="cameraStageCard">
+        <div class="card camera-card">
+          <div class="card-head">
+            <div>
+              <h3>Kamera Ruang Bayi (Live Edge View)</h3>
+              <p class="card-hint" id="camInstruction">
+                Seret ikon bayi ke tepi atau pintu kamar untuk menguji pelacakan PTZ &amp; alarm &le; 1,0 dtk.
+              </p>
+            </div>
+            <div class="segmented-sm" role="group" aria-label="Mode pencahayaan kamera">
+              <button class="seg-btn active" id="btnCamDay">&#9728; Siang (RGB)</button>
+              <button class="seg-btn" id="btnCamNight">&#9790; Malam (IR)</button>
+            </div>
+          </div>
+
+          <div class="canvas-frame">
+            <canvas id="camCanvas" width="640" height="480"></canvas>
+            <div class="floating-pill top-right" id="fpsBadge">14.8 FPS • 67 ms</div>
+            <div class="homeview-toast hidden" id="homeViewNotice">
+              &#8634; Kamera sedang mengikuti gerak bayi di luar <strong>Home View (90°, 60°)</strong> — otomatis kembali saat bayi aman.
+            </div>
+          </div>
+
+          <!-- RINGKASAN STATUS CEPAT DI BAWAH KAMERA -->
+          <div class="quick-stats-row">
+            <div class="qstat">
+              <span>Status Deteksi</span>
+              <strong id="valZoneReadable">Aman (Matras)</strong>
+            </div>
+            <div class="qstat">
+              <span>Arah Kamera PTZ</span>
+              <strong id="valPtzAngles">Pan 90.0° | Tilt 60.0°</strong>
+            </div>
+            <div class="qstat">
+              <span>Respons Alarm</span>
+              <strong id="valAlarmLatency">Siap (&le; 1,0 dtk)</strong>
+            </div>
+            <div class="qstat">
+              <span>Daya Cadangan UPS</span>
+              <strong id="valUpsQuick">100% (~77 mnt)</strong>
+            </div>
+          </div>
+
+          <!-- DETAIL TEKNIS OPSIONAL (DILIPAT AGAR BERSIH UNTUK ORANG TUA) -->
+          <details class="tech-drawer">
+            <summary>Lihat koordinat piksel &amp; galat pusat (untuk verifikasi teknis)</summary>
+            <div class="tech-drawer-body">
+              <span>Titik Tumpu Bayi: <strong id="valBabyCoord">(320, 256) px</strong></span>
+              <span>Galat Tengah Frame: <strong id="valPixelError">Δx: 0 px | Δy: 0 px</strong></span>
+              <span>Konstanta Kontrol: <strong>Kp = 0,09°/px (Deadband &plusmn;25 px)</strong></span>
+            </div>
+          </details>
+        </div>
+
+        <!-- RIWAYAT PERINGATAN RINGKAS (DI BAWAH KAMERA PADA TAB MONITOR) -->
+        <div class="card" data-panel="monitor">
+          <div class="card-head">
+            <div>
+              <h3>Riwayat Kejadian Terbaru</h3>
+              <p class="card-hint">Catatan pelanggaran zona, respons buzzer, dan penyesuaian suhu otomatis.</p>
+            </div>
+            <button class="btn btn-sm btn-ghost" id="btnJumpToLogs">Lihat Semua &amp; CSV &rarr;</button>
+          </div>
+          <div class="mini-log-list" id="miniAlertFeed"></div>
+        </div>
+      </section>
+
+      <!-- ==================== KOLOM KANAN TAB 1: PANTAU & KONTROL (RAMAH ORANG TUA) ==================== -->
+      <aside class="side-col" data-panel="monitor">
+        <!-- KARTU SUHU & KENYAMANAN KAMAR -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Suhu &amp; Kenyamanan Kamar</h3>
+              <p class="card-hint">Target nyaman bayi tropis Batam: 24,0 – 27,5 °C</p>
+            </div>
+            <label class="switch-pill" title="Alihkan kendali suhu antara Otomatis (Histeresis) atau Manual">
+              <span id="tempModeLabelShort">Auto</span>
+              <input type="checkbox" id="chkAutoTemp" checked />
+              <i class="switch-track"></i>
+            </label>
+          </div>
+
+          <div class="comfort-grid">
+            <div class="metric-tile">
+              <span class="metric-lbl">Suhu Kamar (DHT22)</span>
+              <div class="metric-big" id="valTempC">26.8 °C</div>
+              <span class="metric-note" id="lblThermalZone">Nyaman (Histeresis)</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-lbl">Kelembapan Udara</span>
+              <div class="metric-big" id="valHumPct">79 %</div>
+              <span class="metric-note">Iklim Tropis Batam</span>
+            </div>
+          </div>
+
+          <div class="hyst-wrap">
+            <div class="hyst-labels">
+              <span>Sejuk &le; 26,5 °C</span>
+              <span>Pita Histeresis 1 °C</span>
+              <span>Hangat &ge; 27,5 °C</span>
+            </div>
+            <div class="hyst-bar">
+              <div class="hz-cool"></div>
+              <div class="hz-mid"></div>
+              <div class="hz-warm"></div>
+              <div class="hz-pin" id="tempPointer" style="left: 40%;"></div>
+            </div>
+          </div>
+
+          <div class="actuator-list">
+            <div class="act-row">
+              <div>
+                <strong>Kipas Angin Kamar</strong>
+                <span id="fanStateText">Mati — Suhu masih nyaman</span>
+              </div>
+              <button class="btn btn-sm btn-soft" id="btnManualFan" disabled>Otomatis</button>
+            </div>
+            <div class="act-row">
+              <div>
+                <strong>AC Split (IR 38 kHz)</strong>
+                <span id="irStateText">Siaga • Setpoint 26 °C</span>
+              </div>
+              <button class="btn btn-sm btn-soft" id="btnSendIr">Set 26 °C</button>
+            </div>
+          </div>
+
+          <details class="sim-drawer" open>
+            <summary>Simulasi Cuaca / Suhu Kamar Batam</summary>
+            <div class="sim-controls">
+              <label>Ubah Suhu Kamar: <strong id="lblSimTemp">26.8 °C</strong>
+                <input type="range" id="rngSimTemp" min="23.5" max="32.5" step="0.1" value="26.8" />
+              </label>
+              <label>Ubah Kelembapan (RH): <strong id="lblSimHum">79 %</strong>
+                <input type="range" id="rngSimHum" min="55" max="92" step="1" value="79" />
+              </label>
+            </div>
+          </details>
+        </div>
+
+        <!-- KARTU KONTROL KAMERA PTZ -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Kontrol Arah Kamera (PTZ)</h3>
+              <p class="card-hint" id="ptzModeDesc">Ikuti bayi otomatis + kembali ke Home View</p>
+            </div>
+            <label class="switch-pill" title="Alihkan PTZ antara Pelacakan Otomatis atau Kendali Manual">
+              <span id="ptzModeLabelShort">Auto</span>
+              <input type="checkbox" id="chkAutoPtz" checked />
+              <i class="switch-track"></i>
+            </label>
+          </div>
+
+          <div class="ptz-compact">
+            <div class="dpad" aria-label="Arah kamera Pan-Tilt">
+              <div></div>
+              <button class="dpad-key" id="ptzUp" title="Arahkan kamera ke atas">&#9650;</button>
+              <div></div>
+              <button class="dpad-key" id="ptzLeft" title="Putar kamera ke kiri">&#9664;</button>
+              <button class="dpad-key dpad-home" id="ptzCenter" title="Kembali ke Preset Utama (Home View)">HOME</button>
+              <button class="dpad-key" id="ptzRight" title="Putar kamera ke kanan">&#9654;</button>
+              <div></div>
+              <button class="dpad-key" id="ptzDown" title="Arahkan kamera ke bawah">&#9660;</button>
+              <div></div>
+            </div>
+
+            <div class="ptz-fine">
+              <label>Geser Kiri–Kanan (Pan): <strong id="lblPanSlider">90°</strong>
+                <input type="range" id="rngPan" min="0" max="180" value="90" />
+              </label>
+              <label>Naik–Turun (Tilt): <strong id="lblTiltSlider">60°</strong>
+                <input type="range" id="rngTilt" min="15" max="120" value="60" />
+              </label>
+              <button class="btn btn-sm btn-outline full-w" id="btnGoHomeView">&#8962; Kembalikan ke Home View (90°, 60°)</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ==================== KOLOM KANAN TAB 2: EDITOR 3 ZONA POLIGON ==================== -->
+      <aside class="side-col hidden" data-panel="zones">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Panduan Atur 3 Zona Kamar</h3>
+              <p class="card-hint">Sesuaikan garis poligon dengan letak kasur, pintu, &amp; kabel di kamar Anda.</p>
+            </div>
+          </div>
+
+          <div class="zone-wizard-list">
+            <button class="zone-choice active" data-poly="none" id="polyNone">
+              <span class="zc-dot neutral"></span>
+              <div>
+                <strong>Mode Uji: Geser Posisi Bayi</strong>
+                <span>Tutup mode edit sudut &amp; uji alarm dengan menggeser ikon bayi di kanvas.</span>
+              </div>
+            </button>
+
+            <button class="zone-choice" data-poly="safe">
+              <span class="zc-dot safe"></span>
+              <div>
+                <strong>Edit Zona Aman (Hijau)</strong>
+                <span>Area matras/kasur tidur. Bayi aman, kamera di <em>Home View</em>, alarm mati.</span>
+              </div>
+            </button>
+
+            <button class="zone-choice" data-poly="warn">
+              <span class="zc-dot warn"></span>
+              <div>
+                <strong>Edit Zona Pantau (Kuning)</strong>
+                <span>Area tepi kasur/bermain. Kamera melacak otomatis tanpa membunyikan alarm bising.</span>
+              </div>
+            </button>
+
+            <button class="zone-choice" data-poly="danger">
+              <span class="zc-dot danger"></span>
+              <div>
+                <strong>Edit Zona Bahaya (Merah)</strong>
+                <span>Area pintu/stopkontak. Memicu buzzer 85 dB &amp; zoom &le; 1,0 dtk.</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="zone-actions-foot">
+            <button class="btn btn-outline full-w" id="btnResetPoly">&#8634; Kembalikan Poligon ke Ukuran Standar</button>
+          </div>
+
+          <div class="info-callout">
+            <strong>Mengapa Ada Preset Utama (Home View)?</strong>
+            <p>Batas poligon 2D dikunci pada sudut acuan <code>Pan 90°, Tilt 60°</code> agar deteksi titik bahaya tidak meleset akibat pergeseran perspektif kamera.</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ==================== TAB 3: LAB UJI FAULT, UPS & INSPEKTOR MQTT (UNTUK DEMO UTS) ==================== -->
+    <section class="lab-layout hidden" data-panel="lab">
+      <div class="lab-top-grid">
+        <!-- STATUS UPS & DUAL-BUCK -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Status Catu Daya UPS DC Dual-Buck &amp; Perangkat</h3>
+              <p class="card-hint">Rel Buck 1 (Logika 5V) terpisah dari Buck 2 (Servo) mencegah brownout/reset.</p>
+            </div>
+            <span class="tag-mono">SP-07 &ge; 60 mnt</span>
+          </div>
+
+          <div class="ups-panel">
+            <div class="ups-title-row">
+              <span>Baterai Cadangan 2S Li-ion 18650 (7,4V / 19,24 Wh)</span>
+              <strong id="valUpsSoc">100% (19.24 Wh)</strong>
+            </div>
+            <div class="ups-track">
+              <div class="ups-fill" id="upsProgress" style="width: 100%;"></div>
+            </div>
+            <div class="ups-specs">
+              <div><span>Beban Aktual</span><strong id="valLoadWatt">10.10 W</strong></div>
+              <div><span>Rel Buck 1 Logika</span><strong>5.02 V Stabil</strong></div>
+              <div><span>Buzzer GPIO 25</span><strong id="buzzerStateText">Siaga (Senyap)</strong></div>
+              <div><span>Estimasi Otonomi</span><strong id="valBackupTime">77 mnt (Lulus)</strong></div>
+            </div>
+          </div>
+
+          <div class="pinout-strip">
+            <span><code>GPIO 4</code> DHT22</span>
+            <span><code>GPIO 13/14</code> Servo PTZ</span>
+            <span><code>GPIO 25</code> Buzzer</span>
+            <span><code>GPIO 26</code> Relay Kipas</span>
+            <span><code>GPIO 27</code> IR AC</span>
+          </div>
+        </div>
+
+        <!-- 4 SKENARIO UJI FAULT HANDLING -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Simulasi Uji Kondisi Gagal (Fault Handling)</h3>
+              <p class="card-hint">Klik tombol di bawah untuk menguji respons aman sistem saat komponen terganggu.</p>
+            </div>
+          </div>
+
+          <div class="fault-grid">
+            <button class="fault-card" id="btnFaultDht">
+              <span class="fc-badge">Sensor Suhu</span>
+              <strong>Simulasi DHT22 Putus (NaN)</strong>
+              <span>Otomatis mematikan Auto-Kipas cegah hipotermia</span>
+            </button>
+            <button class="fault-card" id="btnFaultCam">
+              <span class="fc-badge">Visi Tepi</span>
+              <strong>Simulasi Kamera USB Putus</strong>
+              <span>Hentikan inferensi &amp; kunci sudut PTZ aman</span>
+            </button>
+            <button class="fault-card" id="btnFaultWifi">
+              <span class="fc-badge">Jaringan</span>
+              <strong>Simulasi Router Wi-Fi Mati</strong>
+              <span>Aktifkan AP Hotspot Lokal; ESP32 tetap otonom</span>
+            </button>
+            <button class="fault-card" id="btnFaultPln">
+              <span class="fc-badge">Kelistrikan</span>
+              <strong>Simulasi Listrik PLN Padam</strong>
+              <span>Peralihan 0 ms ke Baterai UPS 2S tanpa reboot</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="lab-bottom-grid">
+        <!-- LOG RIWAYAT LENGKAP -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Log Riwayat Peringatan &amp; Kejadian Sistem</h3>
+              <p class="card-hint">Verifikasi waktu respons alarm &le; 1,0 detik (SP-03) &amp; transisi fail-safe.</p>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-sm btn-soft" id="btnExportCsv">&#128190; Unduh CSV</button>
+              <button class="btn btn-sm btn-ghost" id="btnClearLog">Bersihkan</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="log-table">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Kategori</th>
+                  <th>Subsistem</th>
+                  <th>Kejadian &amp; Tindakan</th>
+                  <th>Latensi</th>
+                </tr>
+              </thead>
+              <tbody id="alertLogBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- INSPEKTOR MQTT -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Inspektor Broker MQTT Lokal (<code>192.168.1.10:1883</code>)</h3>
+              <p class="card-hint">Lalu lintas paket JSON real-time antara Raspberry Pi 4B &amp; ESP32 DevKit V1.</p>
+            </div>
+            <span class="tag-mono">QoS 1 • Loss 0.0%</span>
+          </div>
+          <div class="mqtt-terminal" id="mqttConsole"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span><strong>BAYI-AMAN v2.0</strong> — UTS Pengantar Rekayasa dan Desain • Andrian Gilbert Tampubolon (2622006) • Teknik Komputer ITEBA</span>
+    <span>100% Lokal (Offline-Ready) • Tanpa Ketergantungan Cloud/CDN</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

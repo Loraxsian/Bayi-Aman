@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "author": "Andrian Gilbert Tampubolon (2622006) - ITEBA Batam",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 28.8,
+      "left": -4.8,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht1",
+      "top": -95.7,
+      "left": -159.0,
+      "attrs": { "temperature": "28.1", "humidity": "79.5" }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servoPan",
+      "top": -105.6,
+      "left": 153.6,
+      "attrs": { "hornColor": "blue" }
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servoTilt",
+      "top": 9.6,
+      "left": 153.6,
+      "attrs": { "hornColor": "white" }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz1",
+      "top": 124.8,
+      "left": -163.2,
+      "attrs": { "volume": "0.8" }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relayFan",
+      "top": 144.0,
+      "left": 163.2,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledIr",
+      "top": 220.8,
+      "left": -115.2,
+      "attrs": { "color": "purple", "label": "IR Blaster 38kHz (GPIO 27)" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rIr",
+      "top": 249.6,
+      "left": -67.2,
+      "attrs": { "value": "220" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "dht1:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "dht1:GND", "esp:GND.1", "black", [ "v0" ] ],
+    [ "dht1:SDA", "esp:4", "green", [ "v0" ] ],
+    [ "servoPan:V+", "esp:5V", "red", [ "h-28.8", "v192" ] ],
+    [ "servoPan:GND", "esp:GND.2", "black", [ "h-19.2", "v96" ] ],
+    [ "servoPan:PWM", "esp:13", "cyan", [ "h-38.4", "v163.2" ] ],
+    [ "servoTilt:V+", "esp:5V", "red", [ "h-28.8", "v76.8" ] ],
+    [ "servoTilt:GND", "esp:GND.2", "black", [ "h-19.2", "v-19.2" ] ],
+    [ "servoTilt:PWM", "esp:14", "gold", [ "h-38.4", "v67.2" ] ],
+    [ "bz1:1", "esp:GND.1", "black", [ "v0" ] ],
+    [ "bz1:2", "esp:25", "red", [ "v0" ] ],
+    [ "relayFan:VCC", "esp:5V", "red", [ "h-28.8", "v67.2" ] ],
+    [ "relayFan:GND", "esp:GND.2", "black", [ "h-19.2", "v-96" ] ],
+    [ "relayFan:IN", "esp:26", "orange", [ "h-48", "v-38.4" ] ],
+    [ "esp:27", "rIr:1", "violet", [ "v0" ] ],
+    [ "rIr:2", "ledIr:A", "violet", [ "v0" ] ],
+    [ "ledIr:C", "esp:GND.1", "black", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}
